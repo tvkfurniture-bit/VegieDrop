@@ -89,7 +89,7 @@
   <div id="loader">
     <div class="brand-loader">Vegie<span>Drop</span></div>
     <div class="spinner"></div>
-    <div class="loader-text">🥬 টাটকা পণ্যের বাজার লোড হচ্ছে...</div>
+    <div class="loader-text" id="loaderText">🥬 টাটকা পণ্যের বাজার লোড হচ্ছে...</div>
   </div>
 
   <!-- Apps Script ফ্রেম -->
@@ -102,26 +102,72 @@
 
   <script>
     /**********************************************************************************
-     * ⚙️ CONFIGURATION: আপনার Google Apps Script Web App URL নিচে বসান
+     * ⚙️ CONFIGURATION: আপনার সর্বশেষ Google Apps Script Web App URL নিচে বসান
      **********************************************************************************/
     const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwOq_IiMwyt0sAvk5LUZhcHnj_Kl_oeSIFZFiAEOOaiYFsxVVrSTKSQr_RJWESCdzXHsA/exec";
 
-    // বর্তমান URL থেকে Query প্যারামিটার (যেমন: ?sku=FD-POT-JYT বা ?pay=1) ফ্রেমের ভেতরে ফরোয়ার্ড করা
-    const currentParams = window.location.search;
-    const targetUrl = APPS_SCRIPT_WEBAPP_URL + (currentParams ? (APPS_SCRIPT_WEBAPP_URL.includes('?') ? '&' : '?') + currentParams.slice(1) : '');
+    const PAGE_TITLES = {
+      about:    'আমাদের সম্পর্কে | VegieDrop',
+      refund:   'রিটার্ন ও রিফান্ড নীতি | VegieDrop',
+      shipping: 'ডেলিভারি ও শিপিং নীতি | VegieDrop',
+      privacy:  'গোপনীয়তা নীতি | VegieDrop',
+      terms:    'শর্তাবলী | VegieDrop',
+      faq:      'সাধারণ জিজ্ঞাসা (FAQ) | VegieDrop',
+      contact:  'যোগাযোগ ও অভিযোগ নিবারণ | VegieDrop'
+    };
 
     const iframe = document.getElementById('storeFrame');
-    iframe.src = targetUrl;
+    const loaderText = document.getElementById('loaderText');
 
-    // আইফ্রেম পুরোপুরি লোড হলে লোডার স্ক্রিন সরানো
+    function buildTargetUrl(searchStr) {
+      if (!searchStr) return APPS_SCRIPT_WEBAPP_URL;
+      const clean = searchStr.startsWith('?') ? searchStr.slice(1) : searchStr;
+      return APPS_SCRIPT_WEBAPP_URL + (APPS_SCRIPT_WEBAPP_URL.includes('?') ? '&' : '?') + clean;
+    }
+
+    function updateMetaFromSearch(searchStr) {
+      const params = new URLSearchParams(searchStr);
+      const page = params.get('page');
+      if (page && PAGE_TITLES[page]) {
+        document.title = PAGE_TITLES[page];
+        if (loaderText) loaderText.textContent = '📄 তথ্য লোড হচ্ছে...';
+      } else {
+        document.title = 'VegieDrop | 🥬 টাটকা শাকসবজি, সরাসরি আপনার দুয়ারে';
+        if (loaderText) loaderText.textContent = '🥬 টাটকা পণ্যের বাজার লোড হচ্ছে...';
+      }
+    }
+
+    function loadFrame(searchStr) {
+      document.body.classList.remove('loaded');
+      updateMetaFromSearch(searchStr);
+      iframe.src = buildTargetUrl(searchStr);
+    }
+
+    // প্রথমবার লোড: বর্তমান URL-এর Query প্যারামিটার (?page=..., ?sku=..., ?pay=1) ফ্রেমে ফরোয়ার্ড করা
+    loadFrame(window.location.search);
+
     iframe.onload = function() {
       document.body.classList.add('loaded');
     };
 
-    // ফলব্যাক: ৩ সেকেন্ডের মধ্যে লোডার সরিয়ে দেওয়া
+    // ফলব্যাক: ৩.২ সেকেন্ডের মধ্যে লোডার সরিয়ে দেওয়া
     setTimeout(function() {
       document.body.classList.add('loaded');
     }, 3200);
+
+    // আইফ্রেম থেকে postMessage রিসিভ করে GitHub URL বার আপডেট করা
+    window.addEventListener('message', function(ev) {
+      if (!ev.data || ev.data.type !== 'VEGIEDROP_NAV') return;
+      const nextSearch = ev.data.page ? ('?page=' + encodeURIComponent(ev.data.page)) : '';
+      const nextBrowserUrl = window.location.pathname + nextSearch;
+      window.history.pushState({ search: nextSearch }, '', nextBrowserUrl);
+      loadFrame(nextSearch);
+    });
+
+    // ব্রাউজারের Back / Forward বাটন সাপোর্ট
+    window.addEventListener('popstate', function() {
+      loadFrame(window.location.search);
+    });
   </script>
 </body>
 </html>
